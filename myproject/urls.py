@@ -4,28 +4,29 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
-# Vistas / APIs existentes
-from accounts.auth import EmailOrUsernameTokenObtainPairView  # login personalizado
+# Auth / Perfil
+from accounts.auth import EmailOrUsernameTokenObtainPairView
 from accounts.views import PerfilUsuarioAPIView
+
+# ViewSets (router)
 from empleados.views import EmpleadoViewSet
 from productos.views import ProductoViewSet
 from incidentes.views import IncidenteViewSet
-from dashboard.views import MetricsSummaryView, RecentActivityView
-
-# 👇 IMPORTAR LOS VIEWS DE ALQUILERES (NO los modelos)
-from alquileres.views import AlquilerViewSet, DetAlquilerViewSet
 from clientes.views import ClienteViewSet
+from alquileres.views import AlquilerViewSet, DetAlquilerViewSet
+
+# Endpoints negocio (acciones específicas)
+from pedidos.views import PedidoCreateView, PedidoCancelarView, PedidoViewSet
+from alquileres.views import AlquilerEntregarView
 
 router = DefaultRouter()
 router.register(r'gestion-empleados', EmpleadoViewSet, basename='empleado')
 router.register(r'productos', ProductoViewSet, basename='producto')
 router.register(r'incidentes', IncidenteViewSet, basename='incidente')
-
-# 👇 REGISTRAR TAMBIÉN ESTAS DOS RUTAS
 router.register(r'alquileres', AlquilerViewSet, basename='alquiler')
 router.register(r'det-alquileres', DetAlquilerViewSet, basename='detalquiler')
-
 router.register(r'clientes', ClienteViewSet, basename='cliente')
+router.register(r'pedidos', PedidoViewSet, basename='pedido')
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -34,14 +35,20 @@ urlpatterns = [
     path('api/token/', EmailOrUsernameTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
 
-    # Perfil del usuario logueado
+    # Perfil
     path('api/perfil/', PerfilUsuarioAPIView.as_view(), name='perfil_usuario'),
 
-    # Dashboard (si ya lo usas)
-    path('api/metrics/summary/', MetricsSummaryView.as_view(), name='metrics_summary'),
-    path('api/activity/recent/', RecentActivityView.as_view(), name='recent_activity'),
+    # ---- Endpoints de negocio ----
+    # Pedidos
+    path('api/pedidos/crear/', PedidoCreateView.as_view(), name='pedido-crear'),
+    path('api/pedidos/<int:pk>/cancelar/', PedidoCancelarView.as_view(), name='pedido-cancelar'),
 
-    # Todas las colecciones DRF
+    # Alquileres (operación de entrega)
+    path('api/alquileres/<int:pk>/entregar/', AlquilerEntregarView.as_view(), name='alquiler-entregar'),
+
+    # Colecciones registradas en router
     path('api/', include(router.urls)),
-]
 
+    # Dashboard (usa dashboard/urls.py para metrics y recent)
+    path('api/', include('dashboard.urls')),
+]

@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import logo from '../assets/logo.png';
 import {
   Home, Users, Boxes, Truck, FileText, LogOut, ShieldCheck,
-  User as UserIcon, AlertTriangle, Contact // 👈 icono para Clientes
+  User as UserIcon, AlertTriangle, Contact, ClipboardList
 } from 'lucide-react';
 
 export default function Sidebar() {
@@ -34,12 +34,20 @@ export default function Sidebar() {
 
       <nav className="sb-nav">
         <Item to="/dashboard"  icon={Home}          label="Panel de control" />
-        <Item to="/empleados"  icon={Users}         label="Empleados" />
-        <Item to="/clientes"   icon={Contact}       label="Clientes" />   {/* 👈 NUEVO */}
+        {/* Empleados solo si es admin (opcional) */}
+        {isAdmin && <Item to="/empleados" icon={Users} label="Empleados" />}
+
+        <Item to="/clientes"   icon={Contact}       label="Clientes" />
         <Item to="/productos"  icon={Boxes}         label="Productos" />
+
+        {/* 👇 Nuevo: Pedidos */}
+        <Item to="/pedidos"    icon={ClipboardList} label="Pedidos" />
+
         <Item to="/alquileres" icon={Truck}         label="Alquileres" />
         <Item to="/incidentes" icon={AlertTriangle} label="Incidentes" />
-        <Item to="/facturas"   icon={FileText}      label="Facturas" />
+
+        {/* Si todavía no tenés facturas, podés ocultarlo por ahora */}
+        {/* <Item to="/facturas"   icon={FileText}      label="Facturas" /> */}
       </nav>
 
       <div className="sb-bottom">

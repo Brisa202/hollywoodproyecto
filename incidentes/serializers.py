@@ -17,7 +17,7 @@ class IncidenteSerializer(serializers.ModelSerializer):
             'id',
             'det_alquiler', 'producto_id', 'producto_nombre',
             'fecha_incidente', 'descripcion',
-            'estado_incidente',          # 'abierto' | 'resuelto'
+            'estado_incidente',          # 'abierto' | 'resuelto' | 'anulado'
             'tipo_incidente',            # 'reparable' | 'irreparable'
             'cantidad_afectada',         # int > 0
             'fecha_resolucion',
@@ -34,9 +34,7 @@ class IncidenteSerializer(serializers.ModelSerializer):
         return sum(int(x.cantidad_afectada or 0) for x in qs)
 
     def _max_disponible_para_incidente(self, det, exclude_pk=None):
-        """
-        disponible = cantidad del detalle - sum(cantidad_afectada de incidentes abiertos distintos a este)
-        """
+        """ disponible = cantidad del detalle - sum(cantidad_afectada de incidentes abiertos distintos a este) """
         cant_alq = int(det.cantidad or 0)
         usados_otros = self._sum_incidentes_abiertos_otros(det, exclude_pk=exclude_pk)
         return max(0, cant_alq - usados_otros)
@@ -44,24 +42,30 @@ class IncidenteSerializer(serializers.ModelSerializer):
     # ---------- validación global (create/update) ----------
     def validate(self, attrs):
         instance = self.instance  # None si es create
-        det = attrs.get('det_alquiler', getattr(instance, 'det_alquiler', None))
+
+        # ✅ asegurar el DetAlquiler aún si viene parcial
+        det = attrs.get('det_alquiler') or getattr(instance, 'det_alquiler', None)
         if not isinstance(det, DetAlquiler):
             raise serializers.ValidationError({'det_alquiler': 'Detalle de alquiler inválido.'})
 
-        # valores "propuestos" (nuevos) con fallback a los del instance
         tipo    = attrs.get('tipo_incidente',   getattr(instance, 'tipo_incidente',   'reparable'))
         estado  = attrs.get('estado_incidente', getattr(instance, 'estado_incidente', 'abierto'))
         res     = attrs.get('resultado_final',  getattr(instance, 'resultado_final',  'sin_accion'))
 
-        # cantidades propuestas
+        # ✅ normalizar enteros de forma segura
         cant_afect = attrs.get('cantidad_afectada', getattr(instance, 'cantidad_afectada', None))
         cant_rep   = attrs.get('cantidad_repuesta', getattr(instance, 'cantidad_repuesta', 0))
+        try:
+            cant_afect = int(cant_afect)
+        except Exception:
+            cant_afect = 0
+        try:
+            cant_rep = int(cant_rep or 0)
+        except Exception:
+            cant_rep = -1
 
-        # reglas básicas
-        if cant_afect is None or int(cant_afect) <= 0:
+        if cant_afect <= 0:
             raise serializers.ValidationError({'cantidad_afectada': 'Debe ser un entero mayor a 0.'})
-        cant_afect = int(cant_afect)
-        cant_rep   = int(cant_rep or 0)
         if cant_rep < 0:
             raise serializers.ValidationError({'cantidad_repuesta': 'No puede ser negativa.'})
         if cant_rep > cant_afect:
@@ -70,21 +74,18 @@ class IncidenteSerializer(serializers.ModelSerializer):
         # capacidad disponible (considerando otros incidentes abiertos del mismo detalle)
         exclude_pk = instance.pk if instance else None
         max_disp = self._max_disponible_para_incidente(det, exclude_pk=exclude_pk)
-
-        # Si estás editando, y bajás/subís cantidad_afectada, igualmente no podés superar "max_disp"
-        # (max_disp ya excluye a este incidente, por eso no sumamos lo previo).
         if cant_afect > max_disp:
             raise serializers.ValidationError({
-                'cantidad_afectada': f'No puede superar {max_disp}. (Alquilado: {det.cantidad}, '
-                                     f'incidentes abiertos de otros: {int(det.cantidad) - max_disp})'
+                'cantidad_afectada': (
+                    f'No puede superar {max_disp}. '
+                    f'(Alquilado: {int(det.cantidad)}, incidentes abiertos de otros: {int(det.cantidad) - max_disp})'
+                )
             })
 
         # reglas al cerrar
         if estado == 'resuelto':
-            # irreparable no puede marcarselo como reintegrado
             if tipo == 'irreparable' and res == 'reintegrado':
                 raise serializers.ValidationError("Un incidente irreparable no puede marcarse como 'reintegrado'.")
-            # si dices 'repuesto', debe haber reposición > 0 y <= afectada
             if res == 'repuesto':
                 if cant_rep <= 0:
                     raise serializers.ValidationError(
@@ -99,14 +100,9 @@ class IncidenteSerializer(serializers.ModelSerializer):
     # ---------- create/update ----------
     @transaction.atomic
     def create(self, validated_data):
-        # defaults de creación
         validated_data.setdefault('estado_incidente', 'abierto')
         validated_data.setdefault('cantidad_repuesta', 0)
-        # fecha_incidente suele setearse en el modelo (auto_now_add). Si no, podés:
-        # validated_data.setdefault('fecha_incidente', timezone.now())
-
-        # Guardar
-        incidente = super().create(validated_data)
+        incidente = super().create(validated_data)  # el modelo ya descuenta stock en save()
         return incidente
 
     @transaction.atomic
@@ -119,7 +115,7 @@ class IncidenteSerializer(serializers.ModelSerializer):
         for k, v in validated_data.items():
             setattr(instance, k, v)
 
-        # transición a resuelto → efectos de stock (usa tus helpers del modelo)
+        # transición a resuelto → efectos de stock
         if prev_estado != 'resuelto' and new_estado == 'resuelto':
             if resultado == 'reintegrado':
                 instance._devolver_reintegrado()

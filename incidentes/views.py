@@ -1,12 +1,34 @@
-from rest_framework import viewsets
+# incidentes/views.py
+from rest_framework import viewsets, status
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 from .models import Incidente
 from .serializers import IncidenteSerializer
-from .permissions import IncidentePermiso
 
 class IncidenteViewSet(viewsets.ModelViewSet):
-    queryset = Incidente.objects.select_related(
-        'det_alquiler', 'det_alquiler__producto'
-    ).all()
     serializer_class = IncidenteSerializer
-    permission_classes = [IsAuthenticated, IncidentePermiso]
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        qs = Incidente.objects.all()
+        estado = self.request.query_params.get('estado')
+        if estado:
+            qs = qs.filter(estado_incidente=estado)
+        return qs
+
+    def destroy(self, request, *args, **kwargs):
+        incidente = self.get_object()
+
+        # ✅ Solo permitir borrar si está RESUELTO
+        if incidente.estado_incidente != 'resuelto':
+            return Response(
+                {"detail": "No se puede eliminar un incidente que no está resuelto."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        incidente.delete()
+        # 204 No Content: sin body
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+

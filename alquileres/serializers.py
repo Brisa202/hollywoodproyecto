@@ -1,6 +1,5 @@
 # alquileres/serializers.py
 from rest_framework import serializers
-from django.db.models import Count
 from .models import Alquiler, DetAlquiler
 
 class DetAlquilerSerializer(serializers.ModelSerializer):
@@ -8,12 +7,13 @@ class DetAlquilerSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = DetAlquiler
-        fields = ('id', 'alquiler', 'producto', 'producto_nombre', 'cantidad', 'precio_unit')
+        fields = ('id', 'producto', 'producto_nombre', 'cantidad', 'precio_unit')
 
 class AlquilerSerializer(serializers.ModelSerializer):
-    items_count = serializers.IntegerField(read_only=True)
-    items       = DetAlquilerSerializer(many=True, read_only=True)  # lista de ítems para “ver detalles”
+    items = DetAlquilerSerializer(many=True, read_only=True)
 
     class Meta:
         model = Alquiler
-        fields = ('id', 'cliente', 'creado_en', 'items_count', 'items')
+        fields = ('id', 'estado', 'cliente', 'cliente_fk', 'pedido', 'creado_en', 'items')
+
+

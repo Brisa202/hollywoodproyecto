@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import {
   Eye, Search, Plus, Trash2, Pencil, CheckCircle2, AlertTriangle,
 } from 'lucide-react';
+import { confirm, success, error } from './alerts'; // 👈 NUEVO
 
 export default function Clients() {
   const { isAdmin } = useAuth();
@@ -47,13 +48,27 @@ export default function Clients() {
   }, [rows, q]);
 
   const onDelete = async (id) => {
-    if (!window.confirm('¿Eliminar cliente?')) return;
+    const ok = await confirm({
+      title: 'Eliminar cliente',
+      message: 'Esta acción no se puede deshacer. ¿Deseás continuar?',
+      okText: 'Eliminar',
+      tone: 'danger',
+    });
+    if (!ok) return;
+
     try {
       await axios.delete(`/api/clientes/${id}/`);
-      pushToast('success', 'Cliente eliminado.');
+      await success({ title: 'Cliente eliminado' }); // 👈 modal éxito
+      // opcional: mantener tu toast
+      // pushToast('success', 'Cliente eliminado.');
       fetchList();
+
+      // notificar dashboard si lo usás
+      const bc = new BroadcastChannel('dashboard');
+      bc.postMessage('invalidate'); bc.close();
     } catch {
-      pushToast('error', 'No se pudo eliminar el cliente.');
+      await error({ title: 'No se pudo eliminar el cliente' }); // 👈 modal error
+      // pushToast('error', 'No se pudo eliminar el cliente.');
     }
   };
 
@@ -83,7 +98,6 @@ export default function Clients() {
               />
             </div>
 
-            {/* Cualquier usuario autenticado puede crear clientes */}
             <Link to="/clientes/nuevo" className="btn">
               <Plus size={16} style={{ verticalAlign: '-2px' }} /> Nuevo cliente
             </Link>
@@ -150,7 +164,6 @@ export default function Clients() {
         </div>
       </div>
 
-      {/* Modal de Detalles */}
       {details && (
         <>
           <div className="modal-overlay" onClick={() => setDetails(null)} />
@@ -197,3 +210,4 @@ export default function Clients() {
     </Layout>
   );
 }
+

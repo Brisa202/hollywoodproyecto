@@ -1,3 +1,4 @@
+// src/pages/RentalEdit.jsx
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import Layout from '../components/Layout';
@@ -8,23 +9,19 @@ export default function RentalEdit(){
   const { id } = useParams();
   const navigate = useNavigate();
 
-  // -------- clientes ----------
   const [clientes, setClientes] = useState([]);
-  const [clienteId, setClienteId] = useState('');    // id del cliente seleccionado
-  const [clienteTexto, setClienteTexto] = useState(''); // nombre libre (fallback)
+  const [clienteId, setClienteId] = useState('');
+  const [clienteTexto, setClienteTexto] = useState('');
   const [showNewClient, setShowNewClient] = useState(false);
   const [cForm, setCForm] = useState({ nombre:'', apellido:'', documento:'', telefono:'', email:'' });
 
-  // -------- productos / items ----------
   const [productos, setProductos] = useState([]);
   const [items, setItems] = useState([]); // {id?, producto, producto_nombre, cantidad, precio_unit, _dirty, _deleted}
 
-  // -------- estados UI ----------
   const [loading, setLoading] = useState(true);
   const [saving,  setSaving]  = useState(false);
   const [msg,     setMsg]     = useState('');
 
-  // cargar datos iniciales
   useEffect(()=>{
     (async ()=>{
       try{
@@ -33,20 +30,18 @@ export default function RentalEdit(){
           axios.get('/api/productos/'),
           axios.get('/api/clientes/')
         ]);
-        // productos
+
         const arrP = Array.isArray(prods.data) ? prods.data : (prods.data.results || []);
         setProductos(arrP);
-        // clientes
+
         const arrC = Array.isArray(clis.data) ? clis.data : (clis.data.results || []);
         setClientes(arrC);
-        // cabecera
+
         const a = cab.data;
         setClienteTexto(a.cliente || '');
-        // intentar preseleccionar cliente por coincidencia exacta "Nombre Apellido"
         const match = arrC.find(c => `${c.nombre} ${c.apellido || ''}`.trim().toLowerCase() === (a.cliente || '').trim().toLowerCase());
         if (match) setClienteId(String(match.id));
 
-        // items actuales del alquiler
         const its = (a.items || []).map(x => ({
           id: x.id,
           producto: x.producto,
@@ -65,11 +60,10 @@ export default function RentalEdit(){
     })();
   }, [id]);
 
-  // utilidades de ítems
   const addItem = () => setItems([...items, { id:null, producto:null, producto_nombre:'', cantidad:1, precio_unit:'', _dirty:true }]);
   const rmItem  = (idx) => {
     const row = items[idx];
-    if (row.id){ // marcar para borrar (se borrará al guardar)
+    if (row.id){
       const copy = items.slice();
       copy[idx]._deleted = true;
       setItems(copy);
@@ -78,17 +72,22 @@ export default function RentalEdit(){
     }
   };
   const updItem = (idx, patch) => setItems(items.map((r,i)=> i===idx ? { ...r, ...patch, _dirty:true } : r));
+
   const onSelectProduct = (idx, pid) => {
     const p = productos.find(pr => pr.id === Number(pid));
+    const disponible = Number(p?.stock_disponible ?? Math.max((p?.stock||0) - (p?.stock_reservado||0), 0));
+    const cantActual = Number(items[idx]?.cantidad || 1);
+    const nextCant = Math.max(1, Math.min(cantActual, disponible || 1));
     updItem(idx, {
       producto: p ? p.id : null,
       producto_nombre: p ? p.nombre : '',
-      precio_unit: p ? String(p.precio) : ''
+      precio_unit: p ? String(p.precio) : '',
+      cantidad: nextCant
     });
   };
+
   const itemsActivos = useMemo(()=> items.filter(r => !r._deleted), [items]);
 
-  // crear cliente rápido (modal)
   const quickCreateClient = async (e) => {
     e.preventDefault();
     if(!cForm.nombre.trim()){
@@ -96,7 +95,7 @@ export default function RentalEdit(){
     }
     try{
       setSaving(true);
-      const { data } = await axios.post('/api/clientes/', cForm); // permitido para cualquier autenticado
+      const { data } = await axios.post('/api/clientes/', cForm);
       setClientes(prev => [data, ...prev]);
       setClienteId(String(data.id));
       setClienteTexto(`${data.nombre} ${data.apellido || ''}`.trim());
@@ -114,16 +113,15 @@ export default function RentalEdit(){
     try{
       setSaving(true);
 
-      // nombre final del cliente que guardará la cabecera
+      // Nota: editar items de alquiler no actualiza reservas automáticamente.
+      // Úsalo solo para correcciones menores.
       const cli = clientes.find(c => c.id === Number(clienteId));
       const nombreCliente = cli
         ? `${cli.nombre} ${cli.apellido || ''}`.trim()
         : (clienteTexto || '').trim();
 
-      // 1) actualizar cabecera (solo texto del cliente)
       await axios.patch(`/api/alquileres/${id}/`, { cliente: nombreCliente });
 
-      // 2) reconciliar ítems: delete / patch / post
       for(const it of items){
         if (it._deleted && it.id){
           try{
@@ -139,13 +137,13 @@ export default function RentalEdit(){
         }
         if (!it._dirty) continue;
 
-        if (it.id){ // update
+        if (it.id){
           await axios.patch(`/api/det-alquileres/${it.id}/`, {
             producto: it.producto,
             cantidad: Number(it.cantidad),
             precio_unit: String(it.precio_unit)
           });
-        } else { // create
+        } else {
           await axios.post('/api/det-alquileres/', {
             alquiler: Number(id),
             producto: it.producto,
@@ -175,7 +173,7 @@ export default function RentalEdit(){
         {loading ? <p className="muted">Cargando…</p> : (
           <form onSubmit={onSubmit} style={{display:'grid', gap:16, marginTop:12, maxWidth:980}}>
 
-            {/* Cliente: select + texto libre + nuevo cliente */}
+            {/* Cliente */}
             <div style={{display:'grid', gap:12, gridTemplateColumns:'1fr 1fr auto'}}>
               <label className="underline-field">
                 <select className="select-clean" value={clienteId} onChange={e=>setClienteId(e.target.value)}>
@@ -216,17 +214,21 @@ export default function RentalEdit(){
                   <tbody>
                     {itemsActivos.map((it, idxUI)=>{
                       const idx = items.findIndex(r=>!r._deleted && r===it);
+                      const pSel = productos.find(pr => pr.id === Number(it.producto));
+                      const disponible = Number(pSel?.stock_disponible ?? Math.max((pSel?.stock||0)-(pSel?.stock_reservado||0),0));
                       return (
                         <tr key={`${it.id ?? 'new'}-${idx}`}>
                           <td>
                             <label className="underline-field" style={{margin:0}}>
-                              <select className="select-clean"
-                                      value={it.producto || ''}
-                                      onChange={e=>onSelectProduct(idx, e.target.value)}>
+                              <select
+                                className="select-clean"
+                                value={it.producto || ''}
+                                onChange={e=>onSelectProduct(idx, e.target.value)}
+                              >
                                 <option value="">— Seleccionar —</option>
                                 {productos.map(p=>(
-                                  <option key={p.id} value={p.id}>
-                                    {p.nombre} ({p.categoria_display}) — stock {p.stock}
+                                  <option key={p.id} value={p.id} disabled={(p.stock_disponible ?? (p.stock - (p.stock_reservado||0))) <= 0}>
+                                    {p.nombre} ({p.categoria_display}) — stock {p.stock} · disp {p.stock_disponible ?? Math.max((p.stock||0)-(p.stock_reservado||0),0)}
                                   </option>
                                 ))}
                               </select>
@@ -234,16 +236,27 @@ export default function RentalEdit(){
                           </td>
                           <td>
                             <label className="underline-field" style={{margin:0}}>
-                              <input type="number" min="1"
+                              <input
+                                type="number"
+                                min="1"
+                                max={disponible || 1}
                                 value={it.cantidad}
-                                onChange={e=>updItem(idx, {cantidad: Number(e.target.value)})}/>
+                                onChange={e=>{
+                                  const val = Number(e.target.value || 1);
+                                  const cap = disponible || 1;
+                                  const next = Math.max(1, Math.min(val, cap));
+                                  updItem(idx, { cantidad: next });
+                                }}
+                              />
                             </label>
                           </td>
                           <td>
                             <label className="underline-field" style={{margin:0}}>
-                              <input type="number" step="0.01" min="0"
+                              <input
+                                type="number" step="0.01" min="0"
                                 value={it.precio_unit}
-                                onChange={e=>updItem(idx, {precio_unit: e.target.value})}/>
+                                onChange={e=>updItem(idx, {precio_unit: e.target.value})}
+                              />
                             </label>
                           </td>
                           <td>

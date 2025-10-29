@@ -10,6 +10,8 @@ import {
   isDniOrCuit, isPhone
 } from '../utils/validators';
 
+import { confirm, success, error } from './alerts'; // ↳ ajusta la ruta si lo guardaste en otra carpeta
+
 const ROLES = [
   { value: 'administrador',   label: 'Administrador' },
   { value: 'empleado',        label: 'Empleado' },
@@ -98,13 +100,8 @@ export default function EmployeeCreate(){
     if (!isRequired(apellido)) e.apellido = 'Apellido requerido.';
     if (!isRequired(fechaIng) || !notFuture(fechaIng)) e.fecha_ingreso = 'Fecha requerida y no futura.';
     if (fechaEgr && !notFuture(fechaEgr)) e.fecha_egreso = 'Fecha de egreso no puede ser futura.';
-
-    // ✅ Documento OBLIGATORIO (DNI 7–8 dígitos o CUIT válido)
     if (!isDniOrCuit(dni, true)) e.dni = 'Documento requerido: DNI (7–8 dígitos) o CUIT válido (11).';
-
-    // Teléfono básico (opcional)
     if (!isPhone(telefono)) e.telefono = 'Teléfono inválido.';
-
     if (!inSet(rol, ROLES_VALUES)) e.rol = 'Rol inválido.';
     return e;
   };
@@ -125,12 +122,28 @@ export default function EmployeeCreate(){
           dni: dni.trim(),
           telefono,
           direccion,
-          fecha_ingreso: fechaIng || null,   // el backend usará "hoy" si es null
+          fecha_ingreso: fechaIng || null,
           fecha_egreso : fechaEgr || null,
           rol_asignado : rol,
         };
         await axios.post('/api/gestion-empleados/', payload);
-        navigate('/empleados', { replace:true, state: { created:true, username } });
+
+        const goList = await confirm({
+          title: 'Empleado creado correctamente',
+          okText: 'Volver a la lista',
+          cancelText: 'Crear otro',
+          tone: 'success',
+        });
+
+        // Notificar dashboard
+        const bc = new BroadcastChannel('dashboard');
+        bc.postMessage('invalidate'); bc.close();
+
+        if (goList) {
+          navigate('/empleados', { replace:true, state: { created:true, username } });
+        } else {
+          reset();
+        }
       } else {
         const payload = {
           nombre, apellido,
@@ -142,16 +155,17 @@ export default function EmployeeCreate(){
           rol_cambio: rol,
         };
         await axios.patch(`/api/gestion-empleados/${id}/`, payload);
+        await success({ title: 'Cambios guardados' });
         navigate('/empleados', { replace:true, state: { updated:true } });
       }
     } catch (err) {
-      // Mostrar errores de campo específicos del backend (e.g. {'dni':['duplicado']})
       const data = err?.response?.data;
       if (data && typeof data === 'object') {
         setErrs(prev => ({ ...prev, ...data }));
       }
       const m = data ? JSON.stringify(data) : err.message;
-      setMsg(`Operación fallida. ${m}`);
+      setMsg('');
+      await error({ title: 'Operación fallida', message: m });
     } finally {
       setLoading(false);
     }
@@ -173,31 +187,37 @@ export default function EmployeeCreate(){
               <legend>Credenciales</legend>
 
               <label className={`underline-field ${errs.username?'field-error':''}`}>
+                <small className="muted">Nombre de usuario</small>
                 <input
                   type="text"
-                  placeholder="Nombre de usuario"
                   value={username}
                   onChange={e=>setUsername(e.target.value)}
+                  placeholder=""
+                  aria-label="Nombre de usuario"
                 />
               </label>
               {errs.username && <div className="error-text">{String(errs.username)}</div>}
 
               <label className={`underline-field ${errs.email?'field-error':''}`}>
+                <small className="muted">Email</small>
                 <input
                   type="email"
-                  placeholder="Email"
                   value={email}
                   onChange={e=>setEmail(e.target.value)}
+                  placeholder=""
+                  aria-label="Email"
                 />
               </label>
               {errs.email && <div className="error-text">{String(errs.email)}</div>}
 
               <label className={`underline-field ${errs.password?'field-error':''}`}>
+                <small className="muted">Contraseña (mín. 6)</small>
                 <input
                   type="password"
-                  placeholder="Contraseña (mín. 6)"
                   value={password}
                   onChange={e=>setPassword(e.target.value)}
+                  placeholder=""
+                  aria-label="Contraseña"
                 />
               </label>
               {errs.password && <div className="error-text">{String(errs.password)}</div>}
@@ -209,21 +229,25 @@ export default function EmployeeCreate(){
 
             <div className="two-cols">
               <label className={`underline-field ${errs.nombre?'field-error':''}`}>
+                <small className="muted">Nombre</small>
                 <input
                   type="text"
-                  placeholder="Nombre"
                   value={nombre}
                   onChange={e=>setNombre(e.target.value)}
+                  placeholder=""
+                  aria-label="Nombre"
                 />
               </label>
               {errs.nombre && <div className="error-text">{String(errs.nombre)}</div>}
 
               <label className={`underline-field ${errs.apellido?'field-error':''}`}>
+                <small className="muted">Apellido</small>
                 <input
                   type="text"
-                  placeholder="Apellido"
                   value={apellido}
                   onChange={e=>setApellido(e.target.value)}
+                  placeholder=""
+                  aria-label="Apellido"
                 />
               </label>
               {errs.apellido && <div className="error-text">{String(errs.apellido)}</div>}
@@ -231,45 +255,63 @@ export default function EmployeeCreate(){
 
             <div className="two-cols">
               <label className={`underline-field ${errs.dni?'field-error':''}`}>
+                <small className="muted">DNI / CUIT</small>
                 <input
                   inputMode="numeric" pattern="[0-9\-\.]*"
-                  type="text" placeholder="DNI / CUIT"
-                  value={dni} onChange={e=>setDni(e.target.value)}
+                  type="text"
+                  value={dni}
+                  onChange={e=>setDni(e.target.value)}
+                  placeholder=""
+                  aria-label="DNI o CUIT"
                 />
               </label>
               {errs.dni && <div className="error-text">{Array.isArray(errs.dni) ? errs.dni[0] : String(errs.dni)}</div>}
 
               <label className={`underline-field ${errs.telefono?'field-error':''}`}>
+                <small className="muted">Teléfono</small>
                 <input
-                  type="text" placeholder="Teléfono"
-                  value={telefono} onChange={e=>setTelefono(e.target.value)}
+                  type="text"
+                  value={telefono}
+                  onChange={e=>setTelefono(e.target.value)}
+                  placeholder=""
+                  aria-label="Teléfono"
                 />
               </label>
               {errs.telefono && <div className="error-text">{String(errs.telefono)}</div>}
             </div>
 
             <label className="underline-field">
-              <input type="text" placeholder="Dirección"
-                value={direccion} onChange={e=>setDireccion(e.target.value)} />
+              <small className="muted">Dirección</small>
+              <input
+                type="text"
+                value={direccion}
+                onChange={e=>setDireccion(e.target.value)}
+                placeholder=""
+                aria-label="Dirección"
+              />
             </label>
 
             <div className="two-cols">
               <label className={`underline-field ${errs.fecha_ingreso?'field-error':''}`}>
+                <small className="muted">Fecha de ingreso</small>
                 <input
                   type="date"
-                  placeholder="Fecha de ingreso"
                   value={fechaIng}
                   onChange={e=>setFechaIng(e.target.value)}
+                  placeholder=""
+                  aria-label="Fecha de ingreso"
                 />
               </label>
               {errs.fecha_ingreso && <div className="error-text">{String(errs.fecha_ingreso)}</div>}
 
               <label className={`underline-field ${errs.fecha_egreso?'field-error':''}`}>
+                <small className="muted">Fecha de egreso (opcional)</small>
                 <input
                   type="date"
-                  placeholder="Fecha de egreso (opcional)"
                   value={fechaEgr}
                   onChange={e=>setFechaEgr(e.target.value)}
+                  placeholder=""
+                  aria-label="Fecha de egreso"
                 />
               </label>
               {errs.fecha_egreso && <div className="error-text">{String(errs.fecha_egreso)}</div>}
@@ -277,16 +319,25 @@ export default function EmployeeCreate(){
 
             <div className="two-cols">
               <label className={`underline-field ${errs.rol?'field-error':''}`}>
-                <select value={rol} onChange={e=>setRol(e.target.value)} className="select-clean">
+                <small className="muted">Rol</small>
+                <select
+                  value={rol}
+                  onChange={e=>setRol(e.target.value)}
+                  className="select-clean"
+                  aria-label="Rol"
+                >
                   {ROLES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select>
               </label>
               {errs.rol && <div className="error-text">{String(errs.rol)}</div>}
 
               {isEdit && (
-                <label className="underline-field" style={{display:'flex', alignItems:'center', gap:10}}>
-                  <input type="checkbox" checked={activo} onChange={e=>setActivo(e.target.checked)} />
-                  Activo
+                <label className="underline-field" style={{display:'flex', flexDirection:'column', gap:6}}>
+                  <small className="muted">Estado</small>
+                  <div style={{display:'flex', alignItems:'center', gap:10}}>
+                    <input type="checkbox" checked={activo} onChange={e=>setActivo(e.target.checked)} />
+                    Activo
+                  </div>
                 </label>
               )}
             </div>
@@ -299,13 +350,10 @@ export default function EmployeeCreate(){
             <Link to="/empleados" className="btn" style={{background:'#333', color:'#eee'}}>Cancelar</Link>
           </div>
 
-          {msg && (
-            <p style={{marginTop:8, color:'#ff7a7a'}}>
-              {msg}
-            </p>
-          )}
+          {msg && <p style={{marginTop:8, color:'#ff7a7a'}}>{msg}</p>}
         </form>
       </div>
     </Layout>
   );
 }
+

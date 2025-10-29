@@ -1,3 +1,4 @@
+// src/pages/Rentals.jsx
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
@@ -9,7 +10,7 @@ export default function Rentals(){
   const [q, setQ] = useState('');
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
-  const [details, setDetails] = useState(null); // modal ver items
+  const [details, setDetails] = useState(null);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -61,10 +62,7 @@ export default function Rentals(){
     }
   };
 
-  // ⬇⬇⬇ AQUÍ el cambio: navegar a /alquileres/:id/editar
-  const onEdit = (id) => {
-    navigate(`/alquileres/${id}/editar`);
-  };
+  const onEdit = (id) => navigate(`/alquileres/${id}/editar`);
 
   return (
     <Layout>
@@ -81,7 +79,7 @@ export default function Rentals(){
             <h3>Alquileres</h3>
             <p className="muted">Listado de alquileres creados.</p>
           </div>
-        <div className="emp-actions">
+          <div className="emp-actions">
             <div className="emp-search">
               <Search size={16} />
               <input
@@ -90,8 +88,10 @@ export default function Rentals(){
                 onChange={e=>setQ(e.target.value)}
               />
             </div>
-            <Link to="/alquileres/nuevo" className="btn">
-              <Plus size={16} style={{verticalAlign:'-2px'}}/> Nuevo alquiler
+
+            {/* 👇 ahora se crea por Pedidos */}
+            <Link to="/pedidos/nuevo" className="btn">
+              <Plus size={16} style={{verticalAlign:'-2px'}}/> Nuevo pedido
             </Link>
           </div>
         </div>
@@ -140,7 +140,6 @@ export default function Rentals(){
         </div>
       </div>
 
-      {/* Modal ver ítems */}
       {details && (
         <>
           <div className="modal-overlay" onClick={()=>setDetails(null)} />

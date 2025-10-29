@@ -312,3 +312,107 @@ html{ color-scheme: dark; }  /* ayuda a que el UI nativo sea oscuro */
 
 /* Quita la flecha nativa en IE/Edge legado */
 select::-ms-expand{ display:none; }
+
+/* === MIX BLANCO + NEGRO + DORADO (no borres, pegá al final) === */
+:root{
+  --gold: #FFD700;
+  --ink: #1b1b1b;          /* texto principal sobre blanco */
+  --ink-muted:#6b7280;     /* texto suave */
+  --page:#f5f6f8;          /* fondo de página */
+  --surface:#ffffff;       /* tarjetas/topbar blancas */
+  --surface-2:#fafafa;     /* headers de tabla, inputs */
+  --line:#e9eaee;          /* bordes claros */
+}
+
+/* Fondo general de las pantallas internas */
+.dash{ background:var(--page); }
+.dash-main{ background:var(--page); color:var(--ink); }
+.dash-content{ color:var(--ink); }
+
+/* Sidebar se queda oscura (tus estilos actuales ya lo hacen) */
+
+/* Topbar blanca */
+.topbar{
+  background:var(--surface) !important;
+  border-bottom:1px solid var(--line) !important;
+  color:var(--ink);
+}
+.tb-title p{ color:var(--ink-muted); }
+
+/* Cards blancas */
+.card{
+  background:var(--surface) !important;
+  border:1px solid var(--line) !important;
+  box-shadow: 0 8px 24px rgba(0,0,0,.06);
+  color:var(--ink);
+}
+.stat-ic{
+  background:#fff7cc;           /* dorado muy suave */
+  border:1px solid var(--gold);
+}
+
+/* Tablas en blanco */
+.table-wrap{ border-color:var(--line); background:var(--surface); }
+.table thead th{
+  background:var(--surface-2); color:#475569;
+  border-bottom:1px solid var(--line);
+}
+.table tbody td{ border-top:1px solid var(--line); color:var(--ink); }
+.table tbody tr:hover{ background:#f8fafc; }
+
+/* Buscador / inputs claros */
+.emp-search{ background:var(--surface); border:1px solid var(--line); color:var(--ink-muted); }
+.emp-search input{ color:var(--ink); }
+
+/* Badges / botones con dorado */
+.btn{ background:var(--gold); color:#111; }
+.btn-outline{ border-color:var(--line); color:var(--ink); }
+.link-btn{ color:var(--gold); }
+
+.badge{
+  border:1px solid #fcd34d; color:#a16207; background:#fff7cc;
+}
+
+/* Panel de Gestión paralelo (si lo usás) también claro */
+.mg-panel{
+  background:var(--surface); border-left:1px solid var(--line);
+}
+.mg-item{ background:var(--surface-2); border:1px solid var(--line); color:var(--ink); }
+.mg-item:hover{ background:#f3f4f6; }
+
+/* Pequeños detalles */
+.sb-item.active{ background:#18140a; border:1px solid var(--gold); } /* activo en sidebar oscuro */
+.events .event{ background:var(--surface); border:1px solid var(--line); }
+.amount{ color:var(--ink); }
+
+
+/* === FIX TEMA CLARO: inputs legibles y modal con el mismo tema === */
+.underline-field input,
+.underline-field select,
+.select-clean,
+textarea{
+  color: var(--ink) !important; /* texto oscuro sobre superficies claras */
+  background: transparent;
+}
+
+.underline-field input::placeholder,
+textarea::placeholder{
+  color: var(--ink-muted) !important;
+  opacity: 1;
+}
+
+/* Modal toma paleta clara */
+.modal{
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: 0 20px 60px rgba(0,0,0,.25);
+}
+.modal .table th,
+.modal .table td{ color: var(--ink); }
+.modal-overlay{ background: rgba(0,0,0,.45); }
+
+/* Botones de modal contrastantes */
+.modal .modal-actions .btn[style*="background:#333"]{
+  background: #f1f2f5 !important; color:#111 !important; border:1px solid var(--line);
+}

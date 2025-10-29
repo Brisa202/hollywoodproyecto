@@ -16,11 +16,16 @@ import IncidentCreate from './pages/IncidentCreate';
 
 import Rentals from './pages/Rentals';
 import RentalCreate from './pages/RentalCreate';
-
 import RentalEdit from './pages/RentalEdit';
 
 import Clients from './pages/Clients';
 import ClientForm from './pages/ClientForm';
+
+// 👇 NUEVO: Pedidos
+import Orders from './pages/Orders';
+import OrderCreate from './pages/OrderCreate';
+import OrderDetail from './pages/OrderDetail';
+import OrderEdit from './pages/OrderEdit';  {/* NUEVO */}
 
 
 export default function App() {
@@ -34,6 +39,7 @@ export default function App() {
         path="/dashboard"
         element={<ProtectedRoute><Dashboard /></ProtectedRoute>}
       />
+
       <Route
         path="/empleados"
         element={<ProtectedRoute><Employees /></ProtectedRoute>}
@@ -47,23 +53,82 @@ export default function App() {
         element={<ProtectedRoute><EmployeeCreate /></ProtectedRoute>}
       />
 
+      {/* Productos */}
+      <Route
+        path="/productos"
+        element={<ProtectedRoute><Products /></ProtectedRoute>}
+      />
+      <Route
+        path="/productos/nuevo"
+        element={<ProtectedRoute><ProductCreate /></ProtectedRoute>}
+      />
+      <Route
+        path="/productos/:id/editar"
+        element={<ProtectedRoute><ProductCreate /></ProtectedRoute>}
+      />
+
+      {/* Incidentes */}
+      <Route
+        path="/incidentes"
+        element={<ProtectedRoute><Incidents /></ProtectedRoute>}
+      />
+      <Route
+        path="/incidentes/nuevo"
+        element={<ProtectedRoute><IncidentCreate /></ProtectedRoute>}
+      />
+      <Route
+        path="/incidentes/:id/editar"
+        element={<ProtectedRoute><IncidentCreate /></ProtectedRoute>}
+      />
+
+      {/* Alquileres */}
+      <Route
+        path="/alquileres"
+        element={<ProtectedRoute><Rentals /></ProtectedRoute>}
+      />
+      <Route
+        path="/alquileres/nuevo"
+        element={<ProtectedRoute><RentalCreate /></ProtectedRoute>}
+      />
+      <Route
+        path="/alquileres/:id/editar"
+        element={<ProtectedRoute><RentalEdit /></ProtectedRoute>}
+      />
+
+      {/* Clientes */}
+      <Route
+        path="/clientes"
+        element={<ProtectedRoute><Clients /></ProtectedRoute>}
+      />
+      <Route
+        path="/clientes/nuevo"
+        element={<ProtectedRoute><ClientForm /></ProtectedRoute>}
+      />
+      <Route
+        path="/clientes/:id/editar"
+        element={<ProtectedRoute><ClientForm /></ProtectedRoute>}
+      />
+
+      {/* 👇 NUEVO: Pedidos */}
+      <Route
+        path="/pedidos"
+        element={<ProtectedRoute><Orders /></ProtectedRoute>}
+      />
+      <Route
+        path="/pedidos/nuevo"
+        element={<ProtectedRoute><OrderCreate /></ProtectedRoute>}
+      />
+      <Route
+        path="/pedidos/:id"
+        element={<ProtectedRoute><OrderDetail /></ProtectedRoute>}
+      />
+      <Route
+        path="/pedidos/:id/editar"
+        element={<ProtectedRoute><OrderEdit /></ProtectedRoute>}
+      />
+
       {/* comodín */}
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
-
-      <Route path="/productos" element={<ProtectedRoute><Products /></ProtectedRoute>} />
-      <Route path="/productos/nuevo" element={<ProtectedRoute><ProductCreate /></ProtectedRoute>} />
-      <Route path="/productos/:id/editar" element={<ProtectedRoute><ProductCreate /></ProtectedRoute>} />
-
-      <Route path="/incidentes" element={<ProtectedRoute><Incidents /></ProtectedRoute>} />
-      <Route path="/incidentes/nuevo" element={<ProtectedRoute><IncidentCreate /></ProtectedRoute>} />
-      <Route path="/incidentes/:id/editar" element={<ProtectedRoute><IncidentCreate /></ProtectedRoute>} /> 
-      <Route path="/alquileres" element={<ProtectedRoute><Rentals /></ProtectedRoute>} />
-      <Route path="/alquileres/nuevo" element={<ProtectedRoute><RentalCreate /></ProtectedRoute>} />
-      <Route path="/alquileres/:id/editar" element={<ProtectedRoute><RentalEdit /></ProtectedRoute>} />
-      <Route path="/clientes" element={<ProtectedRoute><Clients /></ProtectedRoute>} />
-      <Route path="/clientes/nuevo" element={<ProtectedRoute><ClientForm /></ProtectedRoute>} />
-      <Route path="/clientes/:id/editar" element={<ProtectedRoute><ClientForm /></ProtectedRoute>} />
     </Routes>
   );
-
 }

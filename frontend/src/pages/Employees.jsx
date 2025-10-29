@@ -7,6 +7,8 @@ import {
   Plus, Search, Pencil, Trash2, AlertTriangle, CheckCircle2, Eye
 } from 'lucide-react';
 
+import { confirm, success, error } from './alerts'; // 👈 NUEVO
+
 export default function Employees(){
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
@@ -17,23 +19,17 @@ export default function Employees(){
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
 
-  // Toasts
+  // Toasts (si los querés mantener)
   const [toast, setToast] = useState(null);
   const pushToast = (type, msg) => { setToast({ type, msg }); setTimeout(()=>setToast(null), 2400); };
-
-  // Confirm delete
-  const [confirming, setConfirming] = useState(false);
-  const [targetId, setTargetId] = useState(null);
 
   // Detalles (modal)
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [details, setDetails] = useState(null);
 
-  // si venimos de crear, mostrar toast
   useEffect(() => {
     if (location.state?.created) {
       pushToast('success', `Usuario creado${location.state.username ? `: ${location.state.username}` : ''}.`);
-      // limpiar state de navegación para no repetir toast en refresh
       navigate(location.pathname, { replace: true, state: {} });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -63,16 +59,25 @@ export default function Employees(){
     );
   }, [rows, q]);
 
-  const askDelete = (id) => { setTargetId(id); setConfirming(true); };
+  const onDelete = async (id) => {
+    const ok = await confirm({
+      title: 'Eliminar empleado',
+      message: 'Esta acción no se puede deshacer. ¿Deseás continuar?',
+      okText: 'Eliminar',
+      tone: 'danger',
+    });
+    if (!ok) return;
 
-  const doDelete = async () => {
     try {
-      await axios.delete(`/api/gestion-empleados/${targetId}/`);
-      setConfirming(false); setTargetId(null);
+      await axios.delete(`/api/gestion-empleados/${id}/`);
+      await success({ title: 'Empleado eliminado' });
       await fetchList();
-      pushToast('success', 'Empleado eliminado.');
+
+      // opcional: notificar dashboard
+      const bc = new BroadcastChannel('dashboard');
+      bc.postMessage('invalidate'); bc.close();
     } catch {
-      pushToast('error', 'No se pudo eliminar.');
+      await error({ title: 'No se pudo eliminar' });
     }
   };
 
@@ -82,7 +87,7 @@ export default function Employees(){
       setDetails(data);
       setDetailsOpen(true);
     } catch {
-      pushToast('error', 'No se pudo obtener el detalle.');
+      await error({ title: 'No se pudo obtener el detalle' });
     }
   };
 
@@ -99,7 +104,7 @@ export default function Employees(){
 
   return (
     <Layout>
-      {/* Toast */}
+      {/* Toast (opcional) */}
       {toast && (
         <div className={`toast ${toast.type}`}>
           {toast.type === 'success' ? <CheckCircle2 size={16}/> : <AlertTriangle size={16}/>}
@@ -167,7 +172,7 @@ export default function Employees(){
                       <button className="btn-outline" onClick={()=>navigate(`/empleados/${r.id}/editar`)}>
                         <Pencil size={14}/> Editar
                       </button>
-                      <button className="btn-outline danger" onClick={()=>askDelete(r.id)}>
+                      <button className="btn-outline danger" onClick={()=>onDelete(r.id)}>
                         <Trash2 size={14}/> Borrar
                       </button>
                     </div>
@@ -178,22 +183,6 @@ export default function Employees(){
           </table>
         </div>
       </div>
-
-      {/* Modal confirm delete */}
-      {confirming && (
-        <>
-          <div className="modal-overlay" onClick={()=>setConfirming(false)} />
-          <div className="modal">
-            <div className="modal-icon warn"><AlertTriangle size={22}/></div>
-            <h4>Eliminar empleado</h4>
-            <p className="muted">Esta acción no se puede deshacer. ¿Deseás continuar?</p>
-            <div className="modal-actions">
-              <button className="btn" style={{background:'#333', color:'#eee'}} onClick={()=>setConfirming(false)}>Cancelar</button>
-              <button className="btn" onClick={doDelete}>Eliminar</button>
-            </div>
-          </div>
-        </>
-      )}
 
       {/* Modal detalles */}
       {detailsOpen && details && (
